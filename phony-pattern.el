@@ -104,24 +104,6 @@
     :type symbol
     :documentation "The name of the referenced rule."))
 
-(defcustom phony-spoken-forms nil
-  "Alist of (LITERAL . SPOKEN): say SPOKEN for LITERAL.
-LITERAL is a string literal of a procedure rule's pattern.  The parser
-and the exported grammar use SPOKEN; the pattern's value stays LITERAL.
-After setting it other than through customize, call
-`phony-request-export'."
-  :type '(alist :key-type string :value-type string)
-  :initialize #'custom-initialize-default
-  :set (lambda (symbol value)
-         (set-default symbol value)
-         (when (fboundp 'phony-request-export)
-           (phony-request-export)))
-  :group 'phony)
-
-(defun phony-spoken-form (literal)
-  "Return how LITERAL is said, after `phony-spoken-forms'."
-  (or (cdr (assoc literal phony-spoken-forms)) literal))
-
 (defun phony-pattern--rule-name (pattern)
   "Return the name of the rule referenced by PATTERN."
   (phony--rule-reference-name (phony-pattern--rule-reference pattern)))

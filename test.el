@@ -1311,42 +1311,6 @@ If there is no parse, an error is thrown."
                    '(exact second-defined-later first-defined)))
     (should (equal (mapcar #'cdr (phony-parse-with-costs "go home")) '(0 1 1)))))
 
-(ert-deftest phony-spoken-forms-rename-literals ()
-  "`phony-spoken-forms' changes how a literal is said, not its value."
-  (phony-test
-    (phony-defun greet ((word "hello") "world") word)
-    (phony--export-all)
-    (should (equal (phony-test--evaluate "hello world") "hello"))
-    (let ((phony-spoken-forms '(("hello" . "hi there"))))
-      (should (equal (phony-test--evaluate "hi there world") "hello"))
-      (should-error (phony-test--evaluate "hello world"))
-      (setf (alist-get "hello" phony-spoken-forms nil nil #'equal) "hey")
-      (should (equal (phony-test--evaluate "hey world") "hello")))
-    (should (equal (phony-test--evaluate "hello world") "hello"))))
-
-(ert-deftest phony-spoken-forms-customized-exports ()
-  "Customizing `phony-spoken-forms' exports the grammar again."
-  (phony-test
-    (let* ((exported nil)
-           (phony-export-function (lambda (grammar) (push grammar exported)))
-           (phony-spoken-forms nil))
-      (phony-defun greet "hello" t)
-      (phony-mode 1)
-      (setq exported nil)
-      (customize-set-variable 'phony-spoken-forms '(("hello" . "hi")))
-      (should exported))))
-
-(ert-deftest phony-no-parse-function ()
-  "`phony-evaluate-as-event' hands utterances without a parse to the hook."
-  (phony-test
-    (phony-defun hello "hello" t)
-    (phony--export-all)
-    (let* ((heard nil)
-           (phony-no-parse-function (lambda (utterance) (setq heard utterance))))
-      (phony-evaluate-as-event "goodbye")
-      (should (equal heard "goodbye")))
-    (should-error (phony-evaluate-as-event "goodbye") :type 'user-error)))
-
 (ert-deftest phony-engine-model ()
   "The public model describes rules without internal structures."
   (phony-test

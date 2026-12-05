@@ -1770,16 +1770,6 @@ probably use `phony-evaluate-as-event' instead."
         (mapcar #'phony--evaluate-ast (car parses))
       default)))
 
-(defun phony-no-parse-error (utterance)
-  "Signal a `user-error' that UTTERANCE has no parse."
-  (user-error "No parse for utterance: %s" utterance))
-
-(defcustom phony-no-parse-function #'phony-no-parse-error
-  "Function called with an utterance that has no parse.
-`phony-evaluate-as-event' calls it."
-  :type 'function
-  :group 'phony)
-
 (defun phony-evaluate-as-event (utterance)
   "Evaluate UTTERANCE as an input event.
 
@@ -1793,8 +1783,8 @@ interactively by voice.  Going through the command loop means that
 things like undo history and keyboard macros will work with voice
 commands as well.
 
-If there is no possible parse for UTTERANCE, `phony-no-parse-function'
-is called with it, which by default signals a `user-error'."
+If there is no possible parse for UTTERANCE, a `user-error' is
+signaled."
   ;; When invoked from emacsclient, the current buffer and selected
   ;; window differ.
   (with-selected-window (selected-window)
@@ -1803,7 +1793,7 @@ is called with it, which by default signals a `user-error'."
         (if parses
             (dolist (command (car parses))
               (phony--evaluate command))
-          (funcall phony-no-parse-function utterance))))))
+          (user-error "No parse for utterance: %s" utterance))))))
 
 (defun phony-ast-rule (ast &optional grammar)
   "Return the name of the rule AST is a match of, or nil.

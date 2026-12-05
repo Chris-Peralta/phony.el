@@ -105,8 +105,7 @@ Each is non-nil if the rule must begin or end the utterance."
   "Return the pattern of procedure rule NAME in GRAMMAR.
 It is in the syntax of `phony-defun', as (seq PATTERNS...), with every
 argument binding explicit as (ARG PATTERN) and the free-text patterns as
-the symbols `phony--builtin-word' and `phony--builtin-phrase'.  String
-literals are as defined; `phony-spoken-form' gives how they are said."
+the symbols `phony--builtin-word' and `phony--builtin-phrase'."
   (phony--unparse (phony--procedure-rule-pattern (phony-engine--rule name grammar))))
 
 (defun phony-rule-alternatives (name grammar)

@@ -515,14 +515,8 @@ produces an AST.  For a grammar, it produces a list of ASTs, one for
 each command in the uttered sequence.")
 
 (cl-defmethod phony-parser--parser ((literal phony-pattern--literal))
-  "Return a parser matching LITERAL as `phony-spoken-forms' says it.
-The parse is the literal itself, not its spoken form."
-  (let ((string (phony-pattern--literal-string literal)))
-    (phony-parser--map
-     (lambda (_spoken) string)
-     (phony-parser--runtime-resolved-cached
-      (lambda () (phony-parser--literal (phony-spoken-form string)))
-      (lambda () phony-parser--current-generation)))))
+  "Return a parser matching LITERAL."
+  (phony-parser--literal (phony-pattern--literal-string literal)))
 
 (cl-defmethod phony-parser--parser ((sequence phony-pattern--sequence))
   "Return a parser matching each pattern of SEQUENCE in order."
@@ -761,9 +755,6 @@ FOLLOWS, if non-nil, is a `phony-parse-follows-function'."
 (defvar phony-parser--last-environment nil
   "What the cached parses and wants of the last parse depended on.")
 
-(defvar phony-parser--last-spoken-forms nil
-  "A copy of `phony-spoken-forms' as of the last parse.")
-
 (phony-ag--define-synthesized phony-parser--moded-rules (grammar)
   "Return the reachable rules of GRAMMAR that are not always active."
   (thread-last
@@ -788,8 +779,7 @@ FOLLOWS, if non-nil, is a `phony-parse-follows-function'."
 
 (defun phony-parser--environment (grammar)
   "Return what parsing GRAMMAR depends on besides the utterance.
-Cached parses and wants are kept until this changes.
-`phony-spoken-forms' is compared separately, as it may change in place."
+Cached parses and wants are kept until this changes."
   (list grammar
         (indirect-function phony-parser--literal-normalizer)
         (mapcar #'phony--dictionary-generation (phony-parser--dictionaries grammar))
@@ -807,10 +797,8 @@ to the number of words parsed as free text; ties are ordered as in
 `phony-parse'.  Each parse is (PARSE . COST)."
   (setq grammar (or grammar phony--exported-grammar))
   (let ((environment (phony-parser--environment grammar)))
-    (unless (and (equal environment phony-parser--last-environment)
-                 (equal phony-spoken-forms phony-parser--last-spoken-forms))
-      (setq phony-parser--last-environment environment
-            phony-parser--last-spoken-forms (copy-tree phony-spoken-forms))
+    (unless (equal environment phony-parser--last-environment)
+      (setq phony-parser--last-environment environment)
       (cl-incf phony-parser--current-generation)))
   (let* ((order (phony-parser--rule-order grammar))
          (parses (let ((phony-parser--steps (make-hash-table :test 'eq))
