@@ -665,7 +665,8 @@ PREVIOUS is nil for the first command and NEXT nil for the end of the
 utterance.  Rules anchored to the beginning or end are not asked about.
 When nil, any command may follow any other.
 
-Parsers are cached per function, so its answers must not change.")
+Parsers are kept for the few most recent functions, so its answers
+must not change.")
 
 (defun phony-parser--chain (rules follows ending)
   "Return a parser matching commands of RULES as FOLLOWS allows.
@@ -700,14 +701,24 @@ after any command."
   (phony-parser--grammar-parser grammar nil))
 
 (defvar phony-parser--chained-parsers (make-hash-table :test 'eq :weakness 'key)
-  "Table from grammars to alists from follows functions to parsers.")
+  "Table from grammars to alists from follows functions to parsers,
+newest first.")
+
+(defvar phony-parser--chained-parsers-kept 4
+  "How many follows functions' parsers are kept for each grammar.")
 
 (defun phony-parser--utterance-parser (grammar)
   "Return the parser of utterances of GRAMMAR.
 Commands chain as `phony-parse-follows-function' allows."
   (if-let* ((follows phony-parse-follows-function))
-      (with-memoization (alist-get follows (gethash grammar phony-parser--chained-parsers))
-        (phony-parser--grammar-parser grammar follows))
+      (let ((parsers (gethash grammar phony-parser--chained-parsers)))
+        (or (alist-get follows parsers)
+            (let ((parser (phony-parser--grammar-parser grammar follows)))
+              (puthash grammar
+                       (cons (cons follows parser)
+                             (take (1- phony-parser--chained-parsers-kept) parsers))
+                       phony-parser--chained-parsers)
+              parser)))
     (phony-parser--parser grammar)))
 
 (defun phony-parser--grammar-parser (grammar follows)
