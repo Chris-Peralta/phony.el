@@ -1309,7 +1309,7 @@ If there is no parse, an error is thrown."
     (should (equal (mapcar (lambda (parse) (phony-ast-rule (car parse)))
                            (phony-parse "go home"))
                    '(exact second-defined-later first-defined)))
-    (should (equal (mapcar #'cdr (phony-parse-with-costs "go home")) '(0 1 1)))))
+    (should (equal (mapcar #'cdr (phony-parse-detailed "go home")) '(0 1 1)))))
 
 (ert-deftest phony-engine-model ()
   "The public model describes rules without internal structures."
@@ -1454,6 +1454,70 @@ If there is no parse, an error is thrown."
       (should (equal (mapcar (lambda (ast) (phony-ast-rule ast grammar))
                              (car (phony-parse "a stop" grammar)))
                      '(word-a stop))))))
+
+(defun phony-test--words (utterance &optional grammar)
+  "Return the first parse of UTTERANCE as (RULE WORDS COST) for each command."
+  (let ((grammar (or grammar (phony-current-grammar))))
+    (mapcar (pcase-lambda (`(,ast ,words ,cost))
+              (list (phony-ast-rule ast grammar) words cost))
+            (car (car (phony-parse-detailed utterance grammar))))))
+
+(ert-deftest phony-parse-detailed-words-single-command ()
+  "A single command takes every word."
+  (phony-test
+    (phony-defun paint "paint it red" 'red)
+    (should (equal (phony-test--words "paint it red")
+                   '((paint ("paint" "it" "red") 0))))))
+
+(ert-deftest phony-parse-detailed-words-chain ()
+  "A chain splits the words between its commands."
+  (phony-test
+    (phony-defun go "go home" 'go)
+    (phony-defun stay "stay" 'stay)
+    (should (equal (phony-test--words "go home stay go home")
+                   '((go ("go" "home") 0) (stay ("stay") 0) (go ("go" "home") 0))))))
+
+(ert-deftest phony-parse-detailed-words-free-words ()
+  "Commands taking free words each get their words and cost."
+  (phony-test
+    (phony-defun say ("say" (phrase phony--builtin-phrase)) phrase)
+    (phony-defun stop "stop" 'stop)
+    (should (equal (phony-test--words "say hello there")
+                   '((say ("say" "hello" "there") 2))))
+    (let ((parse (car (phony-parse-detailed "say one stop say two three"
+                                              (phony-current-grammar)))))
+      (should (= (cdr parse) 3))
+      (should (equal (mapcar #'cdr (car parse))
+                     '((("say" "one") 1) (("stop") 0) (("say" "two" "three") 2)))))))
+
+(ert-deftest phony-parse-detailed-words-anchors ()
+  "Anchored first and last commands get their own words."
+  (phony-test
+    (phony-defun start "start now" :anchor-beginning t 'start)
+    (phony-defun w "w" 'w)
+    (phony-defun finish "finish up" :anchor-end t 'finish)
+    (should (equal (phony-test--words "start now w w finish up")
+                   '((start ("start" "now") 0) (w ("w") 0) (w ("w") 0)
+                     (finish ("finish" "up") 0))))))
+
+(ert-deftest phony-parse-detailed-words-follows-function ()
+  "Chains under `phony-parse-follows-function' are split too."
+  (phony-test
+    (phony-defun say ("say" (phrase phony--builtin-phrase)) phrase)
+    (phony-defun sep "then" 'sep)
+    (let ((phony-parse-follows-function
+           (lambda (previous next)
+             (if (eq previous 'say) (memq next '(sep nil)) t))))
+      (should (equal (phony-test--words "say a b then say c")
+                     '((say ("say" "a" "b") 2) (sep ("then") 0) (say ("say" "c") 1)))))))
+
+(ert-deftest phony-parse-detailed-words-as-said ()
+  "Words come back as said, whatever the normalizer compared."
+  (phony-test
+    (phony-defun greet "greet bob" 'greet)
+    (let ((phony-parse-normalize-function #'downcase))
+      (should (equal (phony-test--words "Greet BOB")
+                     '((greet ("Greet" "BOB") 0)))))))
 
 (ert-deftest phony-evaluate-ast-keeps-exports ()
   "An export while evaluating an AST is the grammar parsed against after."

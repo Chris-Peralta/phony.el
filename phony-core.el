@@ -1725,10 +1725,20 @@ Evaluation is done with reference to GRAMMAR, or
         (funcall evaluate (cadr ast)))
        (t (error "Failed to evaluate AST: %S" ast))))))
 
-(defun phony-parse-with-costs (utterance &optional grammar)
+(defun phony-parse-detailed (utterance &optional grammar)
   "Return every parse of UTTERANCE with its cost, as `phony-parse' orders them.
-Each is (PARSE . COST), COST the number of words PARSE takes as free text."
-  (phony-parser--parse-utterance utterance grammar))
+Each is (COMMANDS . COST), COST the number of words taken as free text.
+Each command is (AST WORDS COST): AST as in `phony-parse', WORDS the
+words of UTTERANCE it took, as said, and COST its share of the parse's."
+  (let ((words (string-split utterance)))
+    (mapcar (pcase-lambda (`(,commands . ,cost))
+              (let ((rest words))
+                (cons (mapcar (pcase-lambda (`(,ast ,count ,command-cost))
+                                (prog1 (list ast (take count rest) command-cost)
+                                  (setq rest (nthcdr count rest))))
+                              commands)
+                      cost)))
+            (phony-parser--parse-utterance utterance grammar))))
 
 (defalias 'phony-evaluate-ast #'phony--evaluate-ast
   "Evaluate AST, one command of a parse from `phony-parse'.
@@ -1747,7 +1757,8 @@ rules were defined first, compared command by command.
 
 Rules are taken from GRAMMAR, a finalized grammar, or the most recently
 exported one."
-  (mapcar #'car (phony-parse-with-costs utterance grammar)))
+  (mapcar (lambda (parse) (mapcar #'car (car parse)))
+          (phony-parser--parse-utterance utterance grammar)))
 
 (defun phony-evaluate (utterance &optional default)
   "Evaluate UTTERANCE against the current grammar.

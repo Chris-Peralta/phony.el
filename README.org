@@ -271,7 +271,8 @@ Rules take ~:properties~, a plist that a custom
 ~phony-rule-property~.
 
 Use ~phony-parse~ to get every parse of an utterance, lowest cost
-first, and ~phony-ast-rule~ with ~phony-rule-property~ to read the
+first, or ~phony-parse-detailed~ for each parse's cost and the words
+and cost of each of its commands, and ~phony-ast-rule~ with ~phony-rule-property~ to read the
 rule behind a parse in a custom ~phony-ast-evaluation-function~.
 ~phony-current-grammar~ gives a grammar to parse against without
 ~phony-mode~, and ~phony-evaluate-ast~ evaluates a parse against it.

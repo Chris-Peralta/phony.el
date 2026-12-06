@@ -14,7 +14,8 @@
   next word, and parses are cached until the grammar, modes or
   dictionaries change.
 - ~phony-parse~ returns every parse; ties in cost go to the rules
-  defined first.  ~phony-parse-with-costs~ gives their costs too.
+  defined first.  ~phony-parse-detailed~ gives their costs too, and
+  the words and share of the cost of each command.
 - ~phony-ast-rule~ names the rule of an AST.
 - ~phony-current-grammar~ returns a grammar to parse against without
   ~phony-mode~; ~phony-evaluate-ast~ evaluates a parse against it.

@@ -133,6 +133,30 @@ accepts any token."
      (lambda ()
        (phony-parser--wants parser)))))
 
+(defun phony-parser--counted (parser &optional count)
+  "Return PARSER, each result (RESULT COUNT COST).
+COUNT is the number of items stepped over, starting from COUNT or 0,
+and COST the cost PARSER gave the result."
+  (if (phony-parser--empty-p parser)
+      (phony-parser--empty)
+    (let ((count (or count 0)))
+      (phony-parser--make
+       :parses-function
+       (lambda ()
+         (mapcar (pcase-lambda (`(,result . ,cost))
+                   (cons (list result count cost) cost))
+                 (phony-parser--parses parser)))
+       :step-function
+       (lambda (item)
+         (phony-parser--counted (phony-parser--step parser item) (1+ count)))
+       :wants-function
+       (lambda ()
+         (phony-parser--wants parser))))))
+
+(defun phony-parser--command (rule)
+  "Return the parser of RULE, a command, its results counted."
+  (phony-parser--counted (phony-parser--parser rule)))
+
 (defun phony-parser--any ()
   "Return a parser that accepts any single token."
   (phony-parser--add-cost
@@ -675,7 +699,7 @@ list of commands that FOLLOWS is not asked about, may end the chain
 after any command."
   (let ((parsers (mapcar (lambda (rule)
                            (cons (phony--command-name rule)
-                                 (phony-parser--parser rule)))
+                                 (phony-parser--command rule)))
                          rules))
         (after (make-hash-table :test 'eq)))
     (named-let commands-after ((previous nil))
@@ -741,7 +765,7 @@ FOLLOWS, if non-nil, is a `phony-parse-follows-function'."
          (lonely-anchor (alist-get '(t . t) anchor-groups nil nil #'equal)))
     (cl-flet ((from-alternatives (rules)
                 (phony-parser--alternative
-                 (seq-map #'phony-parser--parser rules))))
+                 (seq-map #'phony-parser--command rules))))
       (let ((last (phony-parser--map #'list (from-alternatives last-anchor))))
         (phony-parser--alternative
          (list
@@ -759,8 +783,7 @@ FOLLOWS, if non-nil, is a `phony-parse-follows-function'."
              (phony-parser--lift
               #'append
               (phony-parser--zero-or-more
-               (phony-parser--alternative
-                (seq-map #'phony-parser--parser no-anchor)))
+               (from-alternatives no-anchor))
               (phony-parser--optional last))))))))))
 
 (defvar phony-parser--last-environment nil
@@ -805,7 +828,9 @@ or not given.  GRAMMAR must be a finalized grammar.
 
 The parses are ordered from lowest cost to highest.  The cost is equal
 to the number of words parsed as free text; ties are ordered as in
-`phony-parse'.  Each parse is (PARSE . COST)."
+`phony-parse'.  Each parse is (COMMANDS . COST), each command
+\(AST COUNT COST), COUNT the number of words it took and COST its
+share of the parse's cost."
   (setq grammar (or grammar phony--exported-grammar))
   (let ((environment (phony-parser--environment grammar)))
     (unless (equal environment phony-parser--last-environment)
@@ -819,7 +844,8 @@ to the number of words parsed as free text; ties are ordered as in
                     (string-split utterance))))
          (ranked (mapcar (lambda (parse)
                            (cons (cons (cdr parse)
-                                       (mapcar (lambda (ast) (gethash (car-safe ast) order 0))
+                                       (mapcar (lambda (command)
+                                                 (gethash (car-safe (car command)) order 0))
                                                (car parse)))
                                  parse))
                          parses)))
